@@ -1,0 +1,15 @@
+export const Colors = {
+  primary: '#FF9B05',
+  primaryLight: '#FFECA5',
+  white: '#FFFFFF',
+  black: '#000000',
+  gray900: '#272727',
+  gray700: '#666666',
+  gray500: '#838383',
+  gray400: '#A6A6A6',
+  gray300: '#ABABAB',
+  gray200: '#D2D2D2',
+  gray100: '#F4F4F4',
+  border: '#828282',
+  green: '#24A148',
+};
