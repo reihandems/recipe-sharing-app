@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Colors } from '@/constants/colors';
 import { useAuth } from '@/context/AuthContext';
+import { errorMessage } from '@/lib/errors';
 import {
   formatCount,
   formatDate,
@@ -24,7 +25,12 @@ import {
   recipeCategories,
 } from '@/lib/format';
 import { fetchRecipe, isRecipeSaved, toggleSavedRecipe } from '@/services/recipes';
-import { fetchReviews, submitReview } from '@/services/social';
+import {
+  fetchLikedRecipeIds,
+  fetchReviews,
+  submitReview,
+  toggleRecipeLike,
+} from '@/services/social';
 import { Recipe, Review } from '@/types/recipe';
 
 export default function RecipeDetailScreen() {
@@ -34,6 +40,7 @@ export default function RecipeDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [liked, setLiked] = useState(false);
   const [showAllIngredients, setShowAllIngredients] = useState(false);
   const [showAllSteps, setShowAllSteps] = useState(false);
   const [userRating, setUserRating] = useState(0);
@@ -46,14 +53,16 @@ export default function RecipeDetailScreen() {
     setLoadError(null);
     setLoading(true);
     try {
-      const [data, savedState, reviewList] = await Promise.all([
+      const [data, savedState, reviewList, likedIds] = await Promise.all([
         fetchRecipe(id),
         isRecipeSaved(id).catch(() => false),
         fetchReviews(id).catch(() => [] as Review[]),
+        fetchLikedRecipeIds().catch(() => [] as string[]),
       ]);
       setRecipe(data);
       setSaved(savedState);
       setReviews(reviewList);
+      setLiked(likedIds.includes(id));
 
       const myReview = user ? reviewList.find((review) => review.user_id === user.id) : undefined;
       if (myReview) {
@@ -61,7 +70,7 @@ export default function RecipeDetailScreen() {
         setReviewText(myReview.body ?? '');
       }
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : 'Could not load this recipe.');
+      setLoadError(errorMessage(error, 'Could not load this recipe.'));
     } finally {
       setLoading(false);
     }
@@ -81,8 +90,40 @@ export default function RecipeDetailScreen() {
     }
   }
 
+  async function handleLike() {
+    if (!id) return;
+    const wasLiked = liked;
+    setLiked(!wasLiked);
+    setRecipe((prev) =>
+      prev
+        ? {
+            ...prev,
+            like_count: Math.max(0, (prev.like_count ?? 0) + (wasLiked ? -1 : 1)),
+          }
+        : prev,
+    );
+
+    try {
+      await toggleRecipeLike(id);
+    } catch {
+      setLiked(wasLiked);
+      setRecipe((prev) =>
+        prev
+          ? {
+              ...prev,
+              like_count: Math.max(0, (prev.like_count ?? 0) + (wasLiked ? 1 : -1)),
+            }
+          : prev,
+      );
+    }
+  }
+
   async function handleSubmitReview() {
     if (!id) return;
+    if (user && recipe?.user_id === user.id) {
+      Alert.alert('Not allowed', 'You cannot review your own recipe.');
+      return;
+    }
     if (!reviewText.trim()) {
       Alert.alert('Review', 'Please write a short review first.');
       return;
@@ -100,7 +141,7 @@ export default function RecipeDetailScreen() {
       setReviewText('');
       setUserRating(0);
     } catch (error) {
-      Alert.alert('Could not post review', error instanceof Error ? error.message : 'Unknown error.');
+      Alert.alert('Could not post review', errorMessage(error, 'Unknown error.'));
     } finally {
       setSubmitting(false);
     }
@@ -134,6 +175,7 @@ export default function RecipeDetailScreen() {
     ...recipeCategories(recipe.category),
     ...(recipe.difficulty ? [recipe.difficulty] : []),
   ];
+  const isOwner = Boolean(user && recipe.user_id === user.id);
   const ingredients = recipe.ingredients.map(parseIngredient);
   const visibleIngredients = showAllIngredients ? ingredients : ingredients.slice(0, 3);
   const steps = recipe.instructions;
@@ -283,6 +325,19 @@ export default function RecipeDetailScreen() {
 
           {/* Action Buttons */}
           <View style={styles.actionsGroup}>
+            <Pressable
+              onPress={handleLike}
+              style={[styles.likeAction, liked && styles.likeActionActive]}>
+              <Ionicons
+                name={liked ? 'heart' : 'heart-outline'}
+                size={20}
+                color={liked ? '#E11D48' : Colors.gray500}
+              />
+              <Text style={[styles.likeActionText, liked && styles.likeActionTextActive]}>
+                {liked ? 'Liked' : 'Like'} · {formatCount(recipe.like_count)}
+              </Text>
+            </Pressable>
+
             <Pressable onPress={handleSave} style={styles.primaryAction}>
               <Ionicons name={saved ? 'checkmark' : 'add'} size={20} color={Colors.white} />
               <Text style={styles.primaryActionText}>
@@ -298,44 +353,54 @@ export default function RecipeDetailScreen() {
             </Pressable>
           </View>
 
-          {/* Write a Review */}
-          <View style={styles.reviewBox}>
-            <Text style={styles.reviewPrompt}>What do you think about the recipe?</Text>
-            <View style={styles.starsInputRow}>
-              {[1, 2, 3, 4, 5].map((star) => (
-                <Pressable key={star} onPress={() => setUserRating(star)}>
-                  <Ionicons
-                    name={star <= userRating ? 'star' : 'star-outline'}
-                    size={28}
-                    color={star <= userRating ? Colors.primary : Colors.gray400}
-                  />
-                </Pressable>
-              ))}
+          {/* Review form: hidden for the recipe owner */}
+          {isOwner ? (
+            <View style={[styles.reviewBox, styles.ownerNotice]}>
+              <Ionicons name="shield-checkmark-outline" size={22} color={Colors.primary} />
+              <Text style={styles.reviewPrompt}>This is your recipe</Text>
+              <Text style={styles.ownerNote}>
+                You cannot review your own recipe. You can still like it.
+              </Text>
             </View>
-            <View style={styles.reviewInputWrapper}>
-              <Ionicons name="pencil" size={16} color={Colors.gray500} />
-              <TextInput
-                value={reviewText}
-                onChangeText={setReviewText}
-                onSubmitEditing={handleSubmitReview}
-                placeholder="Write a review"
-                placeholderTextColor={Colors.gray400}
-                style={styles.reviewInput}
-                returnKeyType="send"
-                editable={!submitting}
-              />
+          ) : (
+            <View style={styles.reviewBox}>
+              <Text style={styles.reviewPrompt}>What do you think about the recipe?</Text>
+              <View style={styles.starsInputRow}>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <Pressable key={star} onPress={() => setUserRating(star)}>
+                    <Ionicons
+                      name={star <= userRating ? 'star' : 'star-outline'}
+                      size={28}
+                      color={star <= userRating ? Colors.primary : Colors.gray400}
+                    />
+                  </Pressable>
+                ))}
+              </View>
+              <View style={styles.reviewInputWrapper}>
+                <Ionicons name="pencil" size={16} color={Colors.gray500} />
+                <TextInput
+                  value={reviewText}
+                  onChangeText={setReviewText}
+                  onSubmitEditing={handleSubmitReview}
+                  placeholder="Write a review"
+                  placeholderTextColor={Colors.gray400}
+                  style={styles.reviewInput}
+                  returnKeyType="send"
+                  editable={!submitting}
+                />
+              </View>
+              <Pressable
+                onPress={handleSubmitReview}
+                disabled={submitting}
+                style={styles.postReviewButton}>
+                {submitting ? (
+                  <ActivityIndicator color={Colors.white} size="small" />
+                ) : (
+                  <Text style={styles.postReviewText}>Post Review</Text>
+                )}
+              </Pressable>
             </View>
-            <Pressable
-              onPress={handleSubmitReview}
-              disabled={submitting}
-              style={styles.postReviewButton}>
-              {submitting ? (
-                <ActivityIndicator color={Colors.white} size="small" />
-              ) : (
-                <Text style={styles.postReviewText}>Post Review</Text>
-              )}
-            </Pressable>
-          </View>
+          )}
 
           {/* Reviews List */}
           <View style={styles.reviewsHeader}>
@@ -596,6 +661,29 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 4,
   },
+  likeAction: {
+    height: 46,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: Colors.gray300,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: Colors.white,
+  },
+  likeActionActive: {
+    borderColor: '#FECDD3',
+    backgroundColor: '#FFF1F2',
+  },
+  likeActionText: {
+    fontFamily: 'Montserrat-Bold',
+    fontSize: 15,
+    color: Colors.gray500,
+  },
+  likeActionTextActive: {
+    color: '#E11D48',
+  },
   primaryAction: {
     height: 46,
     borderRadius: 24,
@@ -633,6 +721,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     marginTop: 4,
+  },
+  ownerNotice: {
+    borderColor: Colors.primaryLight,
+    backgroundColor: '#FFFBF2',
+  },
+  ownerNote: {
+    fontFamily: 'Montserrat-Regular',
+    fontSize: 12,
+    color: Colors.gray700,
+    textAlign: 'center',
+    lineHeight: 18,
   },
   reviewPrompt: {
     fontFamily: 'Montserrat-Bold',

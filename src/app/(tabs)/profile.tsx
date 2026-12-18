@@ -5,9 +5,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 import { AppButton } from '@/components/AppButton';
+import { RecipeActions } from '@/components/RecipeActions';
 import { RecipeCard } from '@/components/RecipeCard';
 import { Colors } from '@/constants/colors';
 import { useAuth } from '@/context/AuthContext';
+import { errorMessage } from '@/lib/errors';
 import { fetchMyRecipes } from '@/services/recipes';
 import { Recipe } from '@/types/recipe';
 
@@ -24,7 +26,7 @@ export default function ProfileScreen() {
     try {
       setRecipes(await fetchMyRecipes(user.id));
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : 'Could not load your recipes.');
+      setLoadError(errorMessage(error, 'Could not load your recipes.'));
     } finally {
       setLoading(false);
     }
@@ -58,6 +60,14 @@ export default function ProfileScreen() {
                 key={recipe.id}
                 recipe={recipe}
                 onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: recipe.id } })}
+                actions={
+                  <RecipeActions
+                    recipe={recipe}
+                    onDeleted={(id) =>
+                      setRecipes((prev) => prev.filter((item) => item.id !== id))
+                    }
+                  />
+                }
               />
             ))}
           </View>

@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { RecipeActions } from '@/components/RecipeActions';
 import { Colors } from '@/constants/colors';
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
@@ -110,37 +111,50 @@ export default function MyRecipesScreen() {
         ) : (
           <View style={styles.grid}>
             {items.map((item) => (
-              <Pressable
-                key={item.id}
-                onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: item.id } })}
-                style={styles.card}>
-                <View style={styles.cardImagePlaceholder}>
-                  {item.image_url ? (
-                    <Image
-                      source={{ uri: item.image_url }}
-                      style={styles.cardImage}
-                      contentFit="cover"
-                    />
-                  ) : (
-                    <Ionicons name="image-outline" size={34} color={Colors.gray400} />
-                  )}
-                </View>
-                <Text style={styles.cardTitle} numberOfLines={2}>
-                  {item.title}
-                </Text>
-                <View style={styles.ratingRow}>
-                  <Ionicons name="star" size={12} color={Colors.primary} />
-                  <Text style={styles.ratingText}>
-                    {item.rating_average.toFixed(1)} | {formatReviews(item.rating_count)}
+              <View key={item.id} style={styles.card}>
+                <Pressable
+                  onPress={() =>
+                    router.push({ pathname: '/recipe/[id]', params: { id: item.id } })
+                  }
+                  style={styles.cardPressable}>
+                  <View style={styles.cardImagePlaceholder}>
+                    {item.image_url ? (
+                      <Image
+                        source={{ uri: item.image_url }}
+                        style={styles.cardImage}
+                        contentFit="cover"
+                      />
+                    ) : (
+                      <Ionicons name="image-outline" size={34} color={Colors.gray400} />
+                    )}
+                  </View>
+                  <Text style={styles.cardTitle} numberOfLines={2}>
+                    {item.title}
                   </Text>
-                </View>
-                <View style={styles.authorRow}>
-                  <Ionicons name="checkmark-circle" size={13} color="#2F80ED" />
-                  <Text style={styles.authorText} numberOfLines={1}>
-                    {item.author_name || 'Anonymous'}
-                  </Text>
-                </View>
-              </Pressable>
+                  <View style={styles.ratingRow}>
+                    <Ionicons name="star" size={12} color={Colors.primary} />
+                    <Text style={styles.ratingText}>
+                      {item.rating_average.toFixed(1)} | {formatReviews(item.rating_count)}
+                    </Text>
+                  </View>
+                  <View style={styles.authorRow}>
+                    <Ionicons name="checkmark-circle" size={13} color="#2F80ED" />
+                    <Text style={styles.authorText} numberOfLines={1}>
+                      {item.author_name || 'Anonymous'}
+                    </Text>
+                  </View>
+                </Pressable>
+
+                {activeTab === 'uploaded' && (
+                  <RecipeActions
+                    recipe={item}
+                    onDeleted={(id) => {
+                      setUploaded((prev) => prev.filter((recipe) => recipe.id !== id));
+                      setSaved((prev) => prev.filter((recipe) => recipe.id !== id));
+                    }}
+                  />
+                )}
+              </View>
             ))}
           </View>
         )}
@@ -225,6 +239,9 @@ const styles = StyleSheet.create({
   },
   card: {
     width: '48%',
+    gap: 6,
+  },
+  cardPressable: {
     gap: 5,
   },
   cardImagePlaceholder: {
