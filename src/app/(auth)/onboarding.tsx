@@ -1,5 +1,4 @@
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -7,8 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/AppButton';
 import { Colors } from '@/constants/colors';
-
-export const ONBOARDING_STORAGE_KEY = 'has_seen_onboarding';
+import { useAuth } from '@/context/AuthContext';
 
 const RECIPE_PILLS = [
   { flag: '🇮🇩', name: 'Nasi Goreng', align: 'flex-start' as const },
@@ -21,12 +19,16 @@ const RECIPE_PILLS = [
 ];
 
 export default function OnboardingScreen() {
+  const { markOnboardingSeen } = useAuth();
   // step 0 = welcome ("Explore, Cook, Share."), steps 1..4 = "What's Inside?"
   const [step, setStep] = useState(0);
 
-  const completeOnboarding = async (target: '/(auth)/login' | '/(auth)/signup') => {
-    await AsyncStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
-    router.replace(target);
+  const completeOnboarding = async (target: '/(tabs)' | '/(auth)/login' | '/(auth)/signup') => {
+    try {
+      await markOnboardingSeen();
+    } finally {
+      router.replace(target);
+    }
   };
 
   if (step === 0) {
@@ -51,6 +53,10 @@ export default function OnboardingScreen() {
               <Text style={styles.loginLink}>Login</Text>
             </Pressable>
           </View>
+
+          <Pressable onPress={() => completeOnboarding('/(tabs)')} hitSlop={8}>
+            <Text style={styles.skipLink}>Skip for now</Text>
+          </Pressable>
         </View>
       </View>
     );
@@ -191,12 +197,12 @@ export default function OnboardingScreen() {
         </View>
 
         {isLastStep ? (
-          <AppButton title="Continue" onPress={() => completeOnboarding('/(auth)/signup')} />
+          <AppButton title="Continue" onPress={() => completeOnboarding('/(tabs)')} />
         ) : (
           <View style={styles.buttonGroup}>
             <AppButton title="Next" onPress={() => setStep((prev) => prev + 1)} />
             <Pressable
-              onPress={() => completeOnboarding('/(auth)/login')}
+              onPress={() => completeOnboarding('/(tabs)')}
               style={({ pressed }) => [styles.skipButton, pressed && { opacity: 0.7 }]}>
               <Text style={styles.skipText}>Skip</Text>
             </Pressable>
@@ -262,6 +268,12 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     fontFamily: 'Montserrat-Bold',
     fontSize: 14,
+  },
+  skipLink: {
+    textAlign: 'center',
+    color: Colors.gray500,
+    fontFamily: 'Montserrat-SemiBold',
+    fontSize: 13,
   },
   safeArea: {
     flex: 1,

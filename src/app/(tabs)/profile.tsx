@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 import { AppButton } from '@/components/AppButton';
+import { AuthGate } from '@/components/AuthGate';
 import { RecipeActions } from '@/components/RecipeActions';
 import { RecipeCard } from '@/components/RecipeCard';
 import { Colors } from '@/constants/colors';
@@ -33,6 +34,16 @@ export default function ProfileScreen() {
   }, [user]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  if (!user) {
+    return (
+      <AuthGate
+        icon="person-circle-outline"
+        title="Your profile"
+        message="Log in or create an account to manage your recipes and profile."
+      />
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe}>

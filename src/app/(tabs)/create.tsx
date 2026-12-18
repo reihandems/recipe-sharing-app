@@ -19,7 +19,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/AppButton';
+import { AuthGate } from '@/components/AuthGate';
 import { Colors } from '@/constants/colors';
+import { useAuth } from '@/context/AuthContext';
 import { createRecipe } from '@/services/recipes';
 import { pickRecipeImage, uploadRecipeImage } from '@/services/storage';
 
@@ -43,6 +45,7 @@ const CATEGORY_SUBS: Record<string, string[]> = {
 const CATEGORY_GROUPS = Object.keys(CATEGORY_SUBS);
 
 export default function CreateRecipeScreen() {
+  const { user } = useAuth();
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -192,6 +195,16 @@ export default function CreateRecipeScreen() {
   }
 
   const stepperColor = step === 5 ? Colors.green : Colors.primary;
+
+  if (!user) {
+    return (
+      <AuthGate
+        icon="restaurant-outline"
+        title="Share your own recipe"
+        message="Log in or create an account to upload a recipe and inspire other home cooks."
+      />
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>

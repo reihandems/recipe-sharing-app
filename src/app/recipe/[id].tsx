@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Colors } from '@/constants/colors';
 import { useAuth } from '@/context/AuthContext';
+import { promptLogin } from '@/lib/authPrompt';
 import { errorMessage } from '@/lib/errors';
 import {
   formatCount,
@@ -82,6 +83,10 @@ export default function RecipeDetailScreen() {
 
   async function handleSave() {
     if (!id) return;
+    if (!user) {
+      promptLogin('Log in to save recipes', 'Log in or create an account to save this recipe.');
+      return;
+    }
     try {
       const next = await toggleSavedRecipe(id);
       setSaved(next);
@@ -92,6 +97,10 @@ export default function RecipeDetailScreen() {
 
   async function handleLike() {
     if (!id) return;
+    if (!user) {
+      promptLogin('Log in to like recipes', 'Log in or create an account to like this recipe.');
+      return;
+    }
     const wasLiked = liked;
     setLiked(!wasLiked);
     setRecipe((prev) =>
@@ -120,7 +129,11 @@ export default function RecipeDetailScreen() {
 
   async function handleSubmitReview() {
     if (!id) return;
-    if (user && recipe?.user_id === user.id) {
+    if (!user) {
+      promptLogin('Log in to review', 'Log in or create an account to review this recipe.');
+      return;
+    }
+    if (recipe?.user_id === user.id) {
       Alert.alert('Not allowed', 'You cannot review your own recipe.');
       return;
     }
@@ -353,7 +366,7 @@ export default function RecipeDetailScreen() {
             </Pressable>
           </View>
 
-          {/* Review form: hidden for the recipe owner */}
+          {/* Review form: hidden for the recipe owner, login required for guests */}
           {isOwner ? (
             <View style={[styles.reviewBox, styles.ownerNotice]}>
               <Ionicons name="shield-checkmark-outline" size={22} color={Colors.primary} />
@@ -361,6 +374,19 @@ export default function RecipeDetailScreen() {
               <Text style={styles.ownerNote}>
                 You cannot review your own recipe. You can still like it.
               </Text>
+            </View>
+          ) : !user ? (
+            <View style={[styles.reviewBox, styles.ownerNotice]}>
+              <Ionicons name="chatbubble-ellipses-outline" size={22} color={Colors.primary} />
+              <Text style={styles.reviewPrompt}>Want to share your thoughts?</Text>
+              <Text style={styles.ownerNote}>
+                Log in or create an account to review this recipe.
+              </Text>
+              <Pressable
+                onPress={() => router.push('/(auth)/login')}
+                style={styles.loginToReviewButton}>
+                <Text style={styles.loginToReviewText}>Log In to Review</Text>
+              </Pressable>
             </View>
           ) : (
             <View style={styles.reviewBox}>
@@ -766,6 +792,21 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  loginToReviewButton: {
+    width: '100%',
+    height: 42,
+    borderRadius: 21,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    backgroundColor: Colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loginToReviewText: {
+    fontFamily: 'Montserrat-Bold',
+    fontSize: 14,
+    color: Colors.primary,
   },
   postReviewText: {
     fontFamily: 'Montserrat-Bold',

@@ -13,6 +13,7 @@ expo-env.d.ts
 .kotlin/
 *.orig.*
 *.jks
+*.keystore
 *.p8
 *.p12
 *.key
@@ -25,9 +26,16 @@ expo-env.d.ts
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+*.log
 
-# macOS
+# editors
+.idea/
+*.iml
+
+# OS
 .DS_Store
+Thumbs.db
+Desktop.ini
 *.pem
 
 # local env files
@@ -39,7 +47,12 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-example
+# tests
+coverage/
+
+# Supabase CLI local artifacts
+supabase/.temp/
+supabase/.branches/
 
 # generated native folders
 /ios

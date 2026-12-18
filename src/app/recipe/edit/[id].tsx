@@ -54,8 +54,11 @@ export default function EditRecipeScreen() {
       .then((recipe) => {
         if (!active) return;
 
-        if (user && recipe.user_id !== user.id) {
-          Alert.alert('Not allowed', 'You can only edit your own recipes.');
+        if (!user || recipe.user_id !== user.id) {
+          Alert.alert(
+            'Not allowed',
+            user ? 'You can only edit your own recipes.' : 'Log in to edit your recipes.',
+          );
           router.back();
           return;
         }

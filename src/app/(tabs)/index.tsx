@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Colors } from '@/constants/colors';
 import { useAuth } from '@/context/AuthContext';
+import { promptLogin } from '@/lib/authPrompt';
 import { formatCount, recipeCategories } from '@/lib/format';
 import { fetchRecipes, fetchSavedRecipeIds, toggleSavedRecipe } from '@/services/recipes';
 import { Recipe } from '@/types/recipe';
@@ -51,10 +52,11 @@ export default function HomeScreen() {
     }, [load]),
   );
 
-  const displayName =
-    (user?.user_metadata?.full_name as string | undefined)?.split(' ')[0] ||
-    user?.email?.split('@')[0] ||
-    'Chef';
+  const displayName = user
+    ? (user.user_metadata?.full_name as string | undefined)?.split(' ')[0] ||
+      user.email?.split('@')[0] ||
+      'Chef'
+    : 'Guest';
 
   const daily = recipes[0] ?? null;
   const easyRecipes = recipes.filter((recipe) => recipe.difficulty === 'Easy').slice(0, 6);
@@ -64,6 +66,10 @@ export default function HomeScreen() {
 
   async function handleBookmark() {
     if (!daily) return;
+    if (!user) {
+      promptLogin('Log in to save recipes', 'Log in or create an account to save recipes to My Recipes.');
+      return;
+    }
     try {
       const next = await toggleSavedRecipe(daily.id);
       setSavedIds((prev) =>

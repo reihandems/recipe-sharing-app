@@ -16,6 +16,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Colors } from '@/constants/colors';
+import { useAuth } from '@/context/AuthContext';
+import { promptLogin } from '@/lib/authPrompt';
 import { formatCount, prepTimeLabel, recipeCategories } from '@/lib/format';
 import {
   addRecipeComment,
@@ -35,6 +37,7 @@ const CUISINE_CARDS = [
 const FILTER_TABS = ['Popular', 'Trending', 'Latest', 'Easy and Simple'];
 
 export default function DiscoverScreen() {
+  const { user } = useAuth();
   const params = useLocalSearchParams<{ category?: string }>();
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState('Popular');
@@ -126,6 +129,10 @@ export default function DiscoverScreen() {
   );
 
   async function toggleLike(recipe: Recipe) {
+    if (!user) {
+      promptLogin('Log in to like recipes', 'Log in or create an account to like recipes.');
+      return;
+    }
     const wasLiked = likedIds.includes(recipe.id);
     setLikedIds((prev) =>
       wasLiked ? prev.filter((id) => id !== recipe.id) : [...prev, recipe.id],
@@ -168,6 +175,10 @@ export default function DiscoverScreen() {
   }
 
   async function handleAddComment() {
+    if (!user) {
+      promptLogin('Log in to comment', 'Log in or create an account to join the conversation.');
+      return;
+    }
     if (!commentInput.trim() || !commentRecipeId) return;
     setSendingComment(true);
     try {
@@ -380,26 +391,40 @@ export default function DiscoverScreen() {
               )}
             </ScrollView>
 
-            <View style={styles.commentInputRow}>
-              <TextInput
-                value={commentInput}
-                onChangeText={setCommentInput}
-                placeholder="Write a comment..."
-                placeholderTextColor={Colors.gray400}
-                style={styles.commentInput}
-                editable={!sendingComment}
-              />
+            {user ? (
+              <View style={styles.commentInputRow}>
+                <TextInput
+                  value={commentInput}
+                  onChangeText={setCommentInput}
+                  placeholder="Write a comment..."
+                  placeholderTextColor={Colors.gray400}
+                  style={styles.commentInput}
+                  editable={!sendingComment}
+                />
+                <Pressable
+                  onPress={handleAddComment}
+                  disabled={sendingComment}
+                  style={styles.sendButton}>
+                  {sendingComment ? (
+                    <ActivityIndicator color={Colors.white} size="small" />
+                  ) : (
+                    <Ionicons name="send" size={18} color={Colors.white} />
+                  )}
+                </Pressable>
+              </View>
+            ) : (
               <Pressable
-                onPress={handleAddComment}
-                disabled={sendingComment}
-                style={styles.sendButton}>
-                {sendingComment ? (
-                  <ActivityIndicator color={Colors.white} size="small" />
-                ) : (
-                  <Ionicons name="send" size={18} color={Colors.white} />
-                )}
+                onPress={() =>
+                  promptLogin(
+                    'Log in to comment',
+                    'Log in or create an account to join the conversation.',
+                  )
+                }
+                style={styles.loginToComment}>
+                <Ionicons name="log-in-outline" size={18} color={Colors.primary} />
+                <Text style={styles.loginToCommentText}>Log in to write a comment</Text>
               </Pressable>
-            </View>
+            )}
           </View>
         </View>
       </Modal>
@@ -687,5 +712,21 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  loginToComment: {
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    backgroundColor: Colors.white,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  loginToCommentText: {
+    fontFamily: 'Montserrat-Bold',
+    fontSize: 13,
+    color: Colors.primary,
   },
 });

@@ -217,6 +217,10 @@ export default function SignUpScreen() {
               Login
             </Link>
           </Text>
+
+          <Pressable onPress={() => router.replace('/(tabs)')} hitSlop={8}>
+            <Text style={styles.guestLink}>Continue as guest</Text>
+          </Pressable>
         </View>
       </View>
     );
@@ -480,6 +484,12 @@ const styles = StyleSheet.create({
   loginLink: {
     color: Colors.primary,
     fontFamily: 'Montserrat-Bold',
+  },
+  guestLink: {
+    textAlign: 'center',
+    color: Colors.gray500,
+    fontFamily: 'Montserrat-SemiBold',
+    fontSize: 13,
   },
   prefSafeArea: {
     flex: 1,

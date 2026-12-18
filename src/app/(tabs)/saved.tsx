@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AuthGate } from '@/components/AuthGate';
 import { RecipeActions } from '@/components/RecipeActions';
 import { Colors } from '@/constants/colors';
 import { useAuth } from '@/context/AuthContext';
@@ -53,6 +54,16 @@ export default function MyRecipesScreen() {
       load();
     }, [load]),
   );
+
+  if (!user) {
+    return (
+      <AuthGate
+        icon="bookmark-outline"
+        title="Your recipes, all in one place"
+        message="Log in or create an account to see the recipes you have uploaded and saved."
+      />
+    );
+  }
 
   const items = activeTab === 'uploaded' ? uploaded : saved;
   const activeError = activeTab === 'uploaded' ? uploadError : savedError;

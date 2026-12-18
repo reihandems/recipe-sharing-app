@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import {
   Alert,
@@ -121,6 +121,10 @@ export default function LoginScreen() {
             Register
           </Link>
         </Text>
+
+        <Pressable onPress={() => router.replace('/(tabs)')} hitSlop={8}>
+          <Text style={styles.guestLink}>Continue as guest</Text>
+        </Pressable>
       </View>
     </KeyboardAvoidingView>
   );
@@ -247,5 +251,11 @@ const styles = StyleSheet.create({
   registerLink: {
     color: Colors.primary,
     fontFamily: 'Montserrat-Bold',
+  },
+  guestLink: {
+    textAlign: 'center',
+    color: Colors.gray500,
+    fontFamily: 'Montserrat-SemiBold',
+    fontSize: 13,
   },
 });

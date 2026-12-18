@@ -1,9 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Session, User } from '@supabase/supabase-js';
 import { router, useSegments } from 'expo-router';
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-import { ONBOARDING_STORAGE_KEY } from '@/app/(auth)/onboarding';
+import { ONBOARDING_STORAGE_KEY } from '@/constants/storage';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 
 type AuthContextValue = {
@@ -11,6 +11,7 @@ type AuthContextValue = {
   user: User | null;
   loading: boolean;
   signOut: () => Promise<void>;
+  markOnboardingSeen: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -46,13 +47,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
+  const markOnboardingSeen = useCallback(async () => {
+    setHasSeenOnboarding(true);
+    await AsyncStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
+  }, []);
+
   useEffect(() => {
     if (loading || hasSeenOnboarding === null) return;
 
     const inAuthGroup = segments[0] === '(auth)';
-    if (!session && !inAuthGroup) {
-      router.replace(hasSeenOnboarding ? '/(auth)/login' : '/(auth)/onboarding');
-    } else if (session && inAuthGroup) {
+    const inOnboarding = inAuthGroup && segments[1] === 'onboarding';
+
+    // First launch: show onboarding once before anything else.
+    // Guests are never forced to log in; the app opens on the Home tabs.
+    if (!hasSeenOnboarding) {
+      if (!inAuthGroup) router.replace('/(auth)/onboarding');
+      return;
+    }
+
+    // Signed-in users never need the auth screens (login/signup).
+    if (session && inAuthGroup && !inOnboarding) {
       router.replace('/(tabs)');
     }
   }, [loading, hasSeenOnboarding, session, segments]);
@@ -66,8 +80,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await getSupabase().auth.signOut();
         router.replace('/(auth)/login');
       },
+      markOnboardingSeen,
     }),
-    [loading, session],
+    [loading, session, markOnboardingSeen],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
